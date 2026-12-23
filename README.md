@@ -1,0 +1,97 @@
+# Twiggy Genie 🧞🍛
+
+**Order food from any AI assistant over MCP** — built for **India AI Open Hackathon (Round 2)**.
+
+Twiggy Genie exposes **one commerce engine** through:
+1. **Remote Streamable HTTP MCP Server (`/mcp`)** with per-user Bearer auth and hard Python guardrails.
+2. **Twiggy Commerce REST + SSE API (`/api/*`)** seeded verbatim from the 120 restaurants / 3,000 dishes dataset.
+3. **Genie Web App (Next.js)** — streaming chat, visible MCP tool-call trace, live cart panel, live SSE order tracker, **Hinglish support**, and **Voice ordering (Web Speech API)**.
+
+---
+
+## Automated Evaluation Contract
+
+### 1. Create a Fresh Test Token (`POST /api/eval/token`)
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+```
+
+Returns:
+```json
+{
+  "token": "twg_...",
+  "user_id": "...",
+  "profile": {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}
+}
+```
+
+### 2. Connect to `/mcp` (Streamable HTTP)
+
+Use `Authorization: Bearer <token>` on every request to `/mcp`.
+
+**Exposed Tools (8):**
+- `search_restaurants` — filters by city, cuisine, query, max_price, min_rating, max_eta_mins, spice_min/max, open_only
+- `get_menu` — returns dishes for a restaurant ID (e.g., `R001`) with per-user safety flags
+- `add_to_cart` — hard-blocks closed restaurants (`R013` etc.), diet violations, and user allergens
+- `view_cart` — live cart, subtotal, delivery fee, total, ETA, budget comparison
+- `preview_order` — re-runs all guardrails and issues a single-use, 5-minute expiring `confirmation_id`
+- `place_order` — requires valid `confirmation_id` (plus `confirm_high_value=true` above ₹2,000)
+- `track_order` — returns status & timeline (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`)
+- `cancel_order` — cancels while `PLACED` or `ACCEPTED`
+
+---
+
+## Local Quickstart
+
+### Backend (FastAPI + MCP)
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\activate      # Windows
+pip install -r requirements.txt
+cp .env.example .env        # Set GEMINI_API_KEY (and optional Postgres DATABASE_URL)
+uvicorn app.main:app --reload --port 8000
+```
+The backend auto-creates tables and idempotently seeds all **120 restaurants (`R001`–`R120`)** and **3,000 dishes (`D0001`–`D3000`)** on startup.
+
+### Frontend (Next.js)
+```bash
+cd frontend
+npm install
+cp .env.local.example .env.local
+npm run dev
+```
+Open `http://localhost:3000`.
+
+### Run Tests
+```bash
+cd backend
+pytest -v
+```
+
+### Run End-to-End Evals (M6)
+```bash
+python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
+```
+
+---
+
+## Connecting from Claude Desktop / Cursor / MCP Inspector
+
+1. Get a bearer token from `POST /api/eval/token`.
+2. In **MCP Inspector**:
+   - Transport: **Streamable HTTP**
+   - URL: `https://<your-live-backend>/mcp`
+   - Header: `Authorization: Bearer <token>`
+
+---
+
+## Bonus Features
+- **Hinglish ordering:** Understands & replies naturally in Hinglish (*"kuch spicy veg dikhao ₹300 ke andar, peanut mat daalna"*, *"isko do kar do"*, *"haan order place kar do"*).
+- **Voice ordering:** Browser Web Speech API microphone input (`en-IN` / `hi-IN`) + optional spoken replies (`speechSynthesis`).
+- **Preference memory:** Suggests past favorite restaurants from previous orders.
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full design diagram, confirmation flow, and prompt-injection threat model.
