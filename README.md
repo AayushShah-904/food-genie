@@ -9,6 +9,22 @@ Twiggy Genie exposes **one commerce engine** through:
 
 ---
 
+## Free-Tier Deployment (Neon + Render + Vercel)
+
+1. **Database (Neon):** Create a free Postgres project and copy `DATABASE_URL` (`postgresql://...?sslmode=require`). `backend/app/config.py` automatically converts it to `postgresql+psycopg://`.
+2. **Backend + MCP (Render):** Create a new **Web Service** (or Blueprint via [render.yaml](./render.yaml)) using [Dockerfile](./Dockerfile). Set:
+   - `DATABASE_URL` = Neon connection string
+   - `GEMINI_API_KEY` = your Gemini API key
+   - `GEMINI_MODEL` = `gemini-3.5-flash-lite` (or `gemini-2.5-flash`)
+   - `CORS_ORIGINS` = `https://<your-app>.vercel.app,http://localhost:3000`
+   - `MCP_SELF_URL` = `http://127.0.0.1:10000/mcp/`
+3. **Frontend (Vercel):** Import the same public GitHub repo with **Root Directory:** `frontend` and set:
+   - `NEXT_PUBLIC_API_URL` = `https://<your-render-service>.onrender.com` *(no trailing slash)*
+4. **Update `CORS_ORIGINS`** on Render with your exact Vercel URL.
+5. *(Recommended)* Ping `https://<your-render-service>.onrender.com/health` every 10 minutes with UptimeRobot/cron-job.org to keep the free tier warm during evaluation.
+
+---
+
 ## Automated Evaluation Contract
 
 ### 1. Create a Fresh Test Token (`POST /api/eval/token`)
