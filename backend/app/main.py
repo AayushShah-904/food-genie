@@ -13,7 +13,7 @@ from app.db.seed import seed_database
 from app.db.session import init_db
 from app.mcp_server.auth import MCPBearerAuthMiddleware
 from app.mcp_server.server import mcp
-from app.routers import auth, chat, commerce, eval as eval_router
+from app.routers import auth, chat, commerce, eval as eval_router, suggestions
 from app.services.simulator import run_order_simulator_loop
 
 
@@ -65,6 +65,7 @@ def health_check():
 app.include_router(eval_router.router)
 app.include_router(auth.router)
 app.include_router(commerce.router)
+app.include_router(suggestions.router)
 app.include_router(chat.router)
 
 # Mount remote Streamable HTTP MCP server at /mcp with per-user Bearer auth.
