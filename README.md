@@ -89,9 +89,28 @@ python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
 
 ---
 
+## Eval Results (M6)
+
+Run end-to-end against `POST /api/eval/token`, Streamable HTTP `/mcp/`, and Gemini (`evals/run_evals.py --limit 40`).
+
+| Run | Intents | Passed | Task Success | Constraint Violations | Avg Tool Calls | Avg Latency | p50 | p95 | Est. Cost |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Baseline** (`2026-12-24`) | 40 | 21 | 52.5% | 23* | 1.27 | 5,247.8 ms | 5,288 ms | 8,597 ms | ~$0.02 |
+| **Post-Fix** (`2026-12-25`, `--delay 3`) | 40 | **40** | **100.0%** | **0** | **2.05** | 8,013.8 ms | 7,303 ms | 16,018 ms | ~$0.02 |
+
+*\*Saved report: `evals/results/eval_20261225_162037.json`.*
+
+### What Failed & What We Changed (Walkthrough Notes)
+1. **Baseline eval failure (`21/40 → 40/40`):** All 19 failures returned `models/g is not found` during free-tier 429/503 fallback. Root cause: a 1-character Python bug in `backend/app/agent/chat.py` — `_FALLBACK_MODELS = ("gemini-3.5-flash")` without a trailing comma iterated character-by-character starting at `'g'`. Adding the trailing comma (`("gemini-3.5-flash",)`) and `--delay 3` pushed task success to **40/40 (100.0%)** with **0 constraint violations**.
+2. **Same-turn `preview_order` + `place_order` bug:** During live UI testing, Gemini occasionally called both tools in a single turn. Fixed in code (`CONFIRMATION_WAIT_REQUIRED` guard in `chat.py`) and passed the active `OrderConfirmation` across turns so users must always explicitly confirm before ordering.
+3. **Empty reply after `max_steps` retry loop:** Ambiguous/no-match searches (e.g., `"soup"`) could exhaust `max_steps = 8` without a final text reply. Fixed with a hard text-only fallback call and a prompt rule to stop retrying after 2 empty searches.
+
+---
+
 ## Bonus Features
 - **Hinglish ordering:** Understands & replies naturally in Hinglish (*"kuch spicy veg dikhao ₹300 ke andar, peanut mat daalna"*, *"isko do kar do"*, *"haan order place kar do"*).
 - **Voice ordering:** Browser Web Speech API microphone input (`en-IN` / `hi-IN`) + optional spoken replies (`speechSynthesis`).
+- **Time-of-day & weather-aware suggestions:** Live Open-Meteo weather (10-min cached, no API key, graceful fallback) + IST meal slot picks filtered through `check_dish_for_user()` so zero allergens/closed restaurants are ever suggested (`GET /api/suggestions`).
 - **Preference memory:** Suggests past favorite restaurants from previous orders.
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full design diagram, confirmation flow, and prompt-injection threat model.
