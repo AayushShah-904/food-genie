@@ -52,6 +52,19 @@ app.add_middleware(
 )
 
 
+@app.get("/")
+def root():
+    return {
+        "service": "Twiggy Genie API & MCP Server",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/health",
+        "mcp_endpoint": "/mcp/",
+        "eval_token_endpoint": "/api/eval/token",
+        "suggestions_endpoint": "/api/suggestions",
+    }
+
+
 @app.get("/health")
 def health_check():
     return {
