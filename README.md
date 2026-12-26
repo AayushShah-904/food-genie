@@ -130,3 +130,34 @@ Run end-to-end against `POST /api/eval/token`, Streamable HTTP `/mcp/`, and Gemi
 - **Preference memory:** Suggests past favorite restaurants from previous orders.
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full design diagram, confirmation flow, and prompt-injection threat model.
+
+---
+
+## Feature Status
+
+| Requirement | Status |
+|---|---|
+| **M1** Auth & profile (`signup`/`login`, diet, allergens, budget, isolation) | ✅ Done |
+| **M2** Commerce API (filters, Haversine ETA, closed-restaurant rules, lifecycle simulator) | ✅ Done |
+| **M3** Remote MCP server (`/mcp/`, 8 typed tools, Bearer auth, single-use `confirmation_id`) | ✅ Done |
+| **M4** Genie web agent (multi-turn, 1 clarifying question, 2-step preview → confirm) | ✅ Done |
+| **M5** Guardrails in code (allergens, diet, `>₹2,000` re-confirm, prompt-injection defense) | ✅ Done |
+| **M6** Evals (40/40 = 100%, 0 constraint violations, before/after in README) | ✅ Done |
+| **G1** Streaming replies + readable MCP tool-call trace | ✅ Done |
+| **G2** Preference memory from past orders | ✅ Done |
+| **G3** Live SSE order status tracking | ✅ Done |
+| **Bonus:** Hinglish support | ✅ Done |
+| **Bonus:** Voice ordering (Web Speech API STT + TTS) | ✅ Done |
+| **Bonus:** Live IST time-of-day & Open-Meteo weather suggestions | ✅ Done |
+| **Bonus:** Group orders (shared cart link) | ⬜ Not built |
+
+### Test Logins / Tokens
+- **Automated evals / MCP clients:** Call `POST /api/eval/token` with any `{"diet", "allergens", "city", "budget"}` JSON to mint a fresh user + Bearer token.
+- **Web UI:** Sign up directly on `/login` with any email & password (6+ chars) and choose your city, diet, allergens, and budget.
+
+---
+
+## AI Usage Log
+- Built solo using Antigravity / AI coding assistance for scaffolding, refactoring, test generation, and debugging (`mcp 2.x` `MCPServer` migration, Host header `421` fix, `_FALLBACK_MODELS` tuple comma bug, and same-turn confirmation guard).
+- Every component, guardrail invariant, eval script, and deployment config was manually reviewed, tested (`pytest` 10/10, `next build`, MCP Inspector, 40-intent eval run), and verified live.
+
