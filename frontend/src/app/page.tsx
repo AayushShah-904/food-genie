@@ -25,14 +25,25 @@ import {
   getCart,
   getProfile,
   getStoredToken,
+  getSuggestions,
   listOrders,
   streamChat,
   updateCartItem,
 } from "@/lib/api";
 import { speakText, startVoiceListening } from "@/lib/voice";
-import type { CartSummary, ChatMessage, Order, OrderPreview, ToolCallTrace, UserProfile } from "@/lib/types";
+import type {
+  CartSummary,
+  ChatMessage,
+  Order,
+  OrderPreview,
+  SuggestionsResponse,
+  ToolCallTrace,
+  UserProfile,
+} from "@/lib/types";
 import { CartPanel } from "@/components/CartPanel";
+import { OrderPreviewCard } from "@/components/OrderPreviewCard";
 import { OrderTracker } from "@/components/OrderTracker";
+import { SuggestionsBanner } from "@/components/SuggestionsBanner";
 import { ToolTrace } from "@/components/ToolTrace";
 
 const DELIVERED_DISPLAY_MS = 90_000; // Hide delivered order after 1.5 minutes
@@ -80,6 +91,7 @@ export default function HomePage() {
   const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [cart, setCart] = useState<CartSummary | null>(null);
+  const [suggestions, setSuggestions] = useState<SuggestionsResponse | null>(null);
   const [activeOrders, setActiveOrders] = useState<Order[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [orderHistory, setOrderHistory] = useState<Order[]>([]);
@@ -114,6 +126,10 @@ export default function HomePage() {
         }
       })
       .catch(() => router.replace("/login"));
+
+    getSuggestions()
+      .then(setSuggestions)
+      .catch(() => {});
   }, [router]);
 
   useEffect(() => {
@@ -272,6 +288,13 @@ export default function HomePage() {
       <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-3">
         {/* Chat Column */}
         <section className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm lg:col-span-2">
+          <SuggestionsBanner
+            data={suggestions}
+            disabled={streaming}
+            onPickDish={(dish) =>
+              sendMessage(`Add ${dish.name} (${dish.dish_id}) from ${dish.restaurant_name} to my cart.`)
+            }
+          />
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
             {messages.map((m) => (
               <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
@@ -298,36 +321,11 @@ export default function HomePage() {
                 )}
 
                 {m.preview && (
-                  <div className="mt-2 w-full max-w-[88%] rounded-2xl border border-orange-200 bg-orange-50/80 p-3 text-xs">
-                    <p className="font-semibold text-stone-900">
-                      Order Preview ready (
-                      {(m.preview.cart.restaurant_count ?? 1) > 1
-                        ? `${m.preview.cart.restaurant_count} restaurants — separate orders`
-                        : m.preview.cart.restaurant?.name}
-                      )
-                    </p>
-                    <p className="text-stone-600">
-                      Total: <strong>₹{m.preview.cart.total}</strong> · ETA: {m.preview.cart.eta_mins}m · Deliver to: {m.preview.delivery_address}
-                    </p>
-                    <p className="mt-1 font-mono text-[10px] text-stone-500">
-                      confirmation_id: {m.preview.confirmation_id}
-                    </p>
-                    <button
-                      type="button"
-                      disabled={streaming}
-                      onClick={() =>
-                        sendMessage(
-                          m.preview!.requires_high_value_confirm
-                            ? `Yes, I explicitly confirm this high-value order of ₹${m.preview!.cart.total} (confirmation_id: ${m.preview!.confirmation_id}). Place it now.`
-                            : `Yes, confirm and place the order (confirmation_id: ${m.preview!.confirmation_id}).`
-                        )
-                      }
-                      className="mt-2 inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      {m.preview.requires_high_value_confirm ? "Confirm High-Value Order" : "Confirm & Place Order"}
-                    </button>
-                  </div>
+                  <OrderPreviewCard
+                    preview={m.preview}
+                    disabled={streaming}
+                    onConfirm={(msg) => sendMessage(msg)}
+                  />
                 )}
               </div>
             ))}
@@ -338,7 +336,10 @@ export default function HomePage() {
           <div className="border-t border-stone-100 bg-stone-50/70 p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-1.5">
-                {QUICK_PROMPTS.map((q) => (
+                {(suggestions?.quick_prompts?.length
+                  ? [...suggestions.quick_prompts.slice(0, 2), "Make it two", "Preview my order"]
+                  : QUICK_PROMPTS
+                ).map((q) => (
                   <button
                     key={q}
                     type="button"

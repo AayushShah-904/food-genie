@@ -1,4 +1,4 @@
-import type { CartSummary, Order, ToolCallTrace, UserProfile } from "./types";
+import type { CartSummary, Order, SuggestionsResponse, ToolCallTrace, UserProfile } from "./types";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
@@ -83,6 +83,10 @@ export async function listOrders(): Promise<{ orders: Order[] }> {
 
 export async function cancelOrder(orderId: string): Promise<Order> {
   return apiFetch(`/api/orders/${orderId}/cancel`, { method: "POST" });
+}
+
+export async function getSuggestions(): Promise<SuggestionsResponse> {
+  return apiFetch("/api/suggestions");
 }
 
 export async function streamChat(

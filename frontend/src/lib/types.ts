@@ -108,6 +108,37 @@ export interface ChatMessage {
   preview?: OrderPreview | null;
 }
 
+export interface SuggestionDish {
+  dish_id: string;
+  name: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  cuisine: string;
+  price: number;
+  eta_mins: number;
+  spice_level: number;
+  veg_type: string;
+  jain_friendly: boolean;
+  rating: number;
+  reason: string;
+}
+
+export interface SuggestionsResponse {
+  meal_slot: string;
+  meal_label: string;
+  city: string;
+  greeting: string;
+  weather: {
+    available: boolean;
+    mood: string;
+    label: string;
+    temp_c: number | null;
+    icon: string;
+  };
+  dishes: SuggestionDish[];
+  quick_prompts: string[];
+}
+
 export const ALL_ALLERGENS = ["dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree_nut"];
 export const ALL_CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
 export const ALL_DIETS = [
