@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -469,6 +470,18 @@ def place_order(
         )
 
     now = datetime.now(timezone.utc)
+    claimed = db.execute(
+        update(OrderConfirmation)
+        .where(OrderConfirmation.id == conf.id, OrderConfirmation.used_at.is_(None))
+        .values(used_at=now)
+    )
+    if claimed.rowcount != 1:
+        db.rollback()
+        raise CommerceError(
+            "CONFIRMATION_USED",
+            "This confirmation_id has already been used. Call preview_order again.",
+        )
+
     groups = _group_cart_items(items, user)
     created_orders: list[Order] = []
 
@@ -511,7 +524,6 @@ def place_order(
         db.add(event)
         created_orders.append(order)
 
-    conf.used_at = now
     db.query(CartItem).filter(CartItem.user_id == user.id).delete()
     db.commit()
 

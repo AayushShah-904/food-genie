@@ -95,12 +95,38 @@ def find_allergen_conflicts(user_allergens: Iterable[str] | None, dish: Dish) ->
     return sorted(conflicts)
 
 
+_CITY_ALIASES: dict[str, str] = {
+    "bangalore": "bengaluru",
+    "bengaluru": "bengaluru",
+    "mumbai": "mumbai",
+    "bombay": "mumbai",
+    "delhi": "delhi",
+    "new delhi": "delhi",
+    "hyderabad": "hyderabad",
+    "chennai": "chennai",
+    "madras": "chennai",
+    "pune": "pune",
+}
+
+
+def _norm_city_key(city: str) -> str:
+    cleaned = city.strip().lower()
+    return _CITY_ALIASES.get(cleaned, cleaned)
+
+
 def check_dish_for_user(user: User, restaurant: Restaurant, dish: Dish) -> tuple[bool, list[str]]:
     """Run all deterministic dish safety checks for a user."""
     reasons: list[str] = []
 
     if not restaurant.is_open:
         reasons.append(f"Restaurant '{restaurant.name}' ({restaurant.id}) is currently closed and cannot accept orders.")
+
+    user_city = getattr(user, "city", None)
+    rest_city = getattr(restaurant, "city", None)
+    if user_city and rest_city and _norm_city_key(user_city) != _norm_city_key(rest_city):
+        reasons.append(
+            f"Restaurant '{restaurant.name}' is in {rest_city}, outside your delivery city ({user_city})."
+        )
 
     diet_ok, diet_reason = check_diet_compatibility(user.diet, dish)
     if not diet_ok and diet_reason:

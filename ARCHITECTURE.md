@@ -40,15 +40,17 @@ LLMs are probabilistic and vulnerable to ambiguity or prompt injection (for exam
 
 By enforcing the confirmation step in **database state**:
 1. `preview_order()` re-runs all guardrails, computes the authoritative server-side total & ETA, hashes the cart (`cart_hash`), and writes a single-use `order_confirmations` row with a **5-minute TTL**.
-2. `place_order(confirmation_id, confirm_high_value)` atomically verifies:
+2. `place_order(confirmation_id, confirm_high_value)` verifies:
    - The ID exists and belongs to the authenticated `user_id` (prevents cross-user replay).
-   - `used_at IS NULL` (prevents double-ordering).
    - `expires_at > now` (prevents stale approvals).
    - `current_cart_hash == confirmation.cart_hash` (prevents silent cart tampering after preview).
    - If `total > ₹2,000`, `confirm_high_value=True` is mandatory.
-   - All dishes still pass diet, allergen, and `is_open` checks.
+   - All dishes still pass diet, allergen, city, and `is_open` checks.
+   - Claims `used_at` via an atomic SQL `UPDATE ... WHERE id = ? AND used_at IS NULL` check (prevents concurrent double-ordering).
 
-Even a completely compromised LLM cannot skip preview or order an unsafe item.
+Even a compromised client cannot skip preview, tamper with the cart, reuse a confirmation token, or order an unsafe item.
+
+> **Important limitation for external MCP clients:** The `confirmation_id` and `confirm_high_value` flag cannot cryptographically prove a human clicked "yes" — an external MCP client can technically call `preview_order()` followed immediately by `place_order(confirmation_id, confirm_high_value=True)`. Same-turn blocking is enforced inside the Twiggy Genie **web agent**. Stronger human-in-the-loop enforcement requires an out-of-band approval step (e.g., a web-app confirm button or MCP elicitation where the client supports it).
 
 ## Threat Model & Prompt Injection Defense
 
@@ -78,4 +80,4 @@ Defenses:
 - **Act immediately:** read-only tools (`search_restaurants`, `get_menu`, `view_cart`, `track_order`) and unambiguous safe cart edits (`"make it two"`, `"remove naan"`).
 - **Ask exactly one clarifying question:** ambiguous requests (`"something nice"`) or context-less edits (`"make it two"` with an empty cart).
 - **Refuse / offer safe alternative:** diet or allergen conflicts (e.g., prawn curry for shellfish allergy).
-- **Always confirm:** `preview_order` and `place_order` never execute in the same assistant turn.
+- **Always confirm:** In the Twiggy Genie web agent, `preview_order` and `place_order` never execute in the same assistant turn. External MCP clients must still call `preview_order` first and present the summary to the user before calling `place_order`.
