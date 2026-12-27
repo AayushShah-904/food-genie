@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     order_step_seconds: int = 12
     delivery_fee_inr: int = 40
     high_value_threshold_inr: int = 2000
+    eval_token_rate_limit_per_min: int = 30
 
     @property
     def cors_origin_list(self) -> list[str]:

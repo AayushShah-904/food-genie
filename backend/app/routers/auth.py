@@ -1,7 +1,7 @@
 """Authentication and user profile endpoints."""
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.db.models import User
@@ -12,7 +12,8 @@ from app.services.auth import (
     get_user_by_bearer_token,
     issue_bearer_token,
     normalize_city,
-    normalize_diet,
+    validate_allergens,
+    validate_diet,
     verify_password,
 )
 
@@ -54,6 +55,16 @@ class SignupRequest(BaseModel):
     allergens: list[str] = Field(default_factory=list)
     default_budget: int = Field(default=500, ge=50, le=50000)
 
+    @field_validator("diet")
+    @classmethod
+    def _validate_diet(cls, v: str) -> str:
+        return validate_diet(v)
+
+    @field_validator("allergens")
+    @classmethod
+    def _validate_allergens(cls, v: list[str]) -> list[str]:
+        return validate_allergens(v)
+
 
 class LoginRequest(BaseModel):
     email: str
@@ -67,6 +78,16 @@ class ProfileUpdateRequest(BaseModel):
     diet: str | None = None
     allergens: list[str] | None = None
     default_budget: int | None = Field(default=None, ge=50, le=50000)
+
+    @field_validator("diet")
+    @classmethod
+    def _validate_diet(cls, v: str | None) -> str | None:
+        return validate_diet(v) if v is not None else None
+
+    @field_validator("allergens")
+    @classmethod
+    def _validate_allergens(cls, v: list[str] | None) -> list[str] | None:
+        return validate_allergens(v) if v is not None else None
 
 
 @router.post("/auth/signup")
@@ -118,9 +139,9 @@ def update_profile(
     if body.address is not None:
         user.address = body.address.strip() or user.address
     if body.diet is not None:
-        user.diet = normalize_diet(body.diet)
+        user.diet = validate_diet(body.diet)
     if body.allergens is not None:
-        user.allergens = [a.strip().lower() for a in body.allergens if a and a.strip()]
+        user.allergens = validate_allergens(body.allergens)
     if body.default_budget is not None:
         user.default_budget = body.default_budget
     db.commit()

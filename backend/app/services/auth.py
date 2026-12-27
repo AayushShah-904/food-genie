@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from app.db.models import ApiToken, User
+from app.services.guardrails import ALLERGEN_SYNONYMS, _SYNONYM_TO_CANONICAL
 
 CITY_COORDS: dict[str, tuple[float, float]] = {
     "bengaluru": (12.9716, 77.5946),
@@ -56,6 +57,50 @@ def normalize_diet(diet: str | None) -> str:
     if d in {"nonveg", "nonvegetarian"}:
         return "nonveg"
     return "veg"
+
+
+def validate_diet(diet: str) -> str:
+    """Strictly validate diet string; reject unknown diets such as 'vegan'."""
+    if not diet or not str(diet).strip():
+        raise ValueError("Diet is required. Allowed values: veg, jain, eggetarian, nonveg.")
+    d = str(diet).strip().lower().replace("-", "").replace("_", "")
+    if d in {"veg", "vegetarian"}:
+        return "veg"
+    if d == "jain":
+        return "jain"
+    if d in {"eggetarian", "egg", "ovo"}:
+        return "eggetarian"
+    if d in {"nonveg", "nonvegetarian"}:
+        return "nonveg"
+    raise ValueError(
+        f"Unsupported diet '{diet}'. Allowed values: veg, jain, eggetarian, nonveg."
+    )
+
+
+def validate_allergens(allergens: list[str] | None) -> list[str]:
+    """Strictly validate and canonicalize allergen names against known keys/synonyms."""
+    if not allergens:
+        return []
+    canonical_list: list[str] = []
+    unknown: list[str] = []
+    seen: set[str] = set()
+    for raw in allergens:
+        if not raw or not str(raw).strip():
+            continue
+        cleaned = str(raw).strip().lower().replace("-", "_").replace(" ", "_")
+        canonical = _SYNONYM_TO_CANONICAL.get(cleaned)
+        if not canonical:
+            unknown.append(str(raw).strip())
+            continue
+        if canonical not in seen:
+            seen.add(canonical)
+            canonical_list.append(canonical)
+    if unknown:
+        allowed = ", ".join(sorted(ALLERGEN_SYNONYMS.keys()))
+        raise ValueError(
+            f"Unknown allergen(s): {', '.join(unknown)}. Allowed values: {allowed}."
+        )
+    return canonical_list
 
 
 def hash_password(password: str) -> str:
