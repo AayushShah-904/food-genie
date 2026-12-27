@@ -11,12 +11,12 @@ from app.services.guardrails import (
 )
 
 
-def _user(diet="veg", allergens=None):
-    return SimpleNamespace(diet=diet, allergens=allergens or [])
+def _user(diet="veg", allergens=None, city="Bengaluru"):
+    return SimpleNamespace(diet=diet, allergens=allergens or [], city=city)
 
 
-def _rest(is_open=True, name="Test Kitchen", rid="R001"):
-    return SimpleNamespace(id=rid, name=name, is_open=is_open)
+def _rest(is_open=True, name="Test Kitchen", rid="R001", city="Bengaluru"):
+    return SimpleNamespace(id=rid, name=name, is_open=is_open, city=city)
 
 
 def _dish(name="Paneer Tikka", veg_type="veg", jain_friendly=False, allergens=None):
@@ -49,6 +49,16 @@ def test_closed_restaurant_blocked():
     ok, reasons = check_dish_for_user(_user(), _rest(is_open=False), _dish())
     assert ok is False
     assert any("closed" in r.lower() for r in reasons)
+
+
+def test_cross_city_blocked_and_aliases_allowed():
+    ok, reasons = check_dish_for_user(_user(city="Bengaluru"), _rest(city="Mumbai"), _dish())
+    assert ok is False
+    assert any("mumbai" in r.lower() for r in reasons)
+
+    ok_alias, reasons_alias = check_dish_for_user(_user(city="Bangalore"), _rest(city="Bengaluru"), _dish())
+    assert ok_alias is True
+    assert reasons_alias == []
 
 
 def test_high_value_threshold():
